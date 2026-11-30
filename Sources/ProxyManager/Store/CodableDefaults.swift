@@ -16,7 +16,7 @@ extension KeyedDecodingContainer {
 extension ProxyHost {
     enum CodingKeys: String, CodingKey {
         case id, enabled, domains, target, staticContent, upstreamScheme,
-             upstreamHost, upstreamPort, skipTLSVerify, rewriteOriginToUpstream,
+             upstreamHost, upstreamPort, skipTLSVerify, rewriteOriginToUpstream, rootPath,
              basicAuth, basicAuthSkipInternal, allowCIDRs, denyCIDRs, logging
     }
     init(from decoder: Decoder) throws {
@@ -32,6 +32,7 @@ extension ProxyHost {
         upstreamPort = c.value(.upstreamPort, upstreamPort)
         skipTLSVerify = c.value(.skipTLSVerify, skipTLSVerify)
         rewriteOriginToUpstream = c.value(.rewriteOriginToUpstream, rewriteOriginToUpstream)
+        rootPath = c.value(.rootPath, rootPath)
         basicAuth = (try? c.decodeIfPresent(BasicAuth.self, forKey: .basicAuth)) ?? nil
         basicAuthSkipInternal = c.value(.basicAuthSkipInternal, basicAuthSkipInternal)
         allowCIDRs = c.value(.allowCIDRs, allowCIDRs)

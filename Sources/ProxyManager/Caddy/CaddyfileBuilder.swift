@@ -110,6 +110,8 @@ enum CaddyfileBuilder {
         // Target: reverse proxy to a backend, or serve a static page.
         switch host.target {
         case .proxy:
+            let root = host.rootPath.trimmingCharacters(in: .whitespaces)
+            if !root.isEmpty { body.append("rewrite / \(quote(root))") }
             body.append(reverseProxy(host))
         case .staticPage:
             body.append("root * \(quote(AppPaths.siteDir(for: host).path))")

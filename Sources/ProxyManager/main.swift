@@ -18,6 +18,7 @@ if args.contains("--selftest") {
     local.domains = ["app.example.com"]
     local.upstreamHost = "localhost"
     local.upstreamPort = 3000
+    local.rootPath = "/local/app/index.html"
 
     var unifi = ProxyHost()
     unifi.domains = ["unifi.example.com", "udm.example.com"]

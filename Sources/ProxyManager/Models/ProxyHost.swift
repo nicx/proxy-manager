@@ -49,6 +49,12 @@ struct ProxyHost: Codable, Identifiable, Hashable {
     /// then "loads only halfway". REST is unaffected, so only WebSockets break.
     var rewriteOriginToUpstream: Bool = false
 
+    /// Optional path the backend is asked for when a client requests `/` (Caddy
+    /// `rewrite`, invisible to the client — the address bar keeps `/`). Lets a
+    /// domain open a sub-page of the backend directly, e.g. a web app that lives
+    /// under `/local/…` in Home Assistant. Empty = pass `/` through unchanged.
+    var rootPath: String = ""
+
     /// Optional Basic-Auth gate.
     var basicAuth: BasicAuth? = nil
 
@@ -95,6 +101,10 @@ struct ProxyHost: Codable, Identifiable, Hashable {
         if target == .proxy {
             if upstreamHost.trimmingCharacters(in: .whitespaces).isEmpty { return "Ziel-Host fehlt." }
             if !(1...65535).contains(upstreamPort) { return "Ziel-Port muss 1–65535 sein." }
+            let root = rootPath.trimmingCharacters(in: .whitespaces)
+            if !root.isEmpty && (!root.hasPrefix("/") || root.contains(" ")) {
+                return "Startseite muss mit „/“ beginnen und darf keine Leerzeichen enthalten."
+            }
         }
         return nil
     }

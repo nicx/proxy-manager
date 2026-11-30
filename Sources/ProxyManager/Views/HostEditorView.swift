@@ -138,6 +138,12 @@ struct HostEditorView: View {
             Toggle("Origin auf Backend umschreiben (nötig für WebSockets bei UniFi OS)",
                    isOn: $host.rewriteOriginToUpstream)
                 .font(.callout)
+            HStack {
+                Text("Startseite:").font(.callout)
+                TextField("optional, z. B. /local/app/index.html", text: $host.rootPath)
+            }
+            Text("Beim Aufruf von „/“ wird intern dieser Pfad vom Backend geholt; die Adresse im Browser bleibt „/“.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 
