@@ -36,6 +36,7 @@ final class AppModel: ObservableObject {
     /// Consecutive "not running" liveness readings — used to debounce a single
     /// slow/timed-out admin-API probe so it can't fire a false outage alert.
     private var consecutiveDownReadings = 0
+    private var probing = false
     /// Until this time, a detected stop is treated as user-initiated (no alert).
     private var suppressDownUntil: Date?
     /// True once we've e-mailed about an *unexpected* outage (so we can send a recovery mail).
@@ -75,12 +76,22 @@ final class AppModel: ObservableObject {
 
     func refreshStatus() {
         // The two expensive probes must not run on the main thread: `version()`
-        // spawns a subprocess and `isRunning()` blocks on a semaphore up to 1.5s.
+        // spawns a subprocess and `isRunning()` blocks on a semaphore.
         // Run every 5s on the main thread they froze the UI. Probe off-main, apply back.
+        // One probe at a time: slow probes must not pile up under load.
+        guard !probing else { return }
+        probing = true
         Task.detached(priority: .utility) {
             let version = CaddyController.version() ?? "nicht installiert"
-            let running = CaddyController.isRunning()
-            await MainActor.run { self.applyStatus(version: version, running: running) }
+            // 4s timeout + one retry: a busy Mac (or Caddy) can answer the admin API
+            // late; a single slow reply must not look like an outage.
+            let first = CaddyController.isRunning(timeout: 4.0)
+            if !first { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+            let running = first || CaddyController.isRunning(timeout: 4.0)
+            await MainActor.run {
+                self.probing = false
+                self.applyStatus(version: version, running: running)
+            }
         }
     }
 
@@ -226,10 +237,10 @@ final class AppModel: ObservableObject {
         } else {
             consecutiveDownReadings += 1
             let userInitiated = suppressDownUntil.map { Date() < $0 } ?? false
-            // Require two consecutive "down" readings (~10s) before alerting: the
-            // liveness check is a 1.5s admin-API probe, and a single slow/timed-out
-            // response must not be reported as an outage (Caddy is often still up).
-            if consecutiveDownReadings >= 2, !userInitiated, !notifiedUnexpectedDown {
+            // Require four consecutive "down" readings (~20s+) before alerting; each
+            // reading already includes a retry. A short stall under load (observed
+            // 2026-12-01: false alarm, Caddy never stopped) must not look like an outage.
+            if consecutiveDownReadings >= 4, !userInitiated, !notifiedUnexpectedDown {
                 notify(subject: "ProxyManager: Dienst unerwartet gestoppt",
                        body: "Der Caddy-Dienst läuft nicht mehr auf \(host) (kein manueller Stopp).",
                        key: "service-down")

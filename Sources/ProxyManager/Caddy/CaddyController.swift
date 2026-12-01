@@ -94,13 +94,13 @@ enum CaddyController {
     }
 
     /// Whether the admin API answers — i.e. a caddy process is actually running.
-    static func isRunning() -> Bool {
+    static func isRunning(timeout: TimeInterval = 1.5) -> Bool {
         guard FileManager.default.isExecutableFile(atPath: binaryPath) else { return false }
         // `caddy reload` and friends require a running instance; the cheapest
         // liveness probe is hitting the admin endpoint directly.
         guard let url = URL(string: "http://127.0.0.1:2019/config/") else { return false }
         var request = URLRequest(url: url)
-        request.timeoutInterval = 1.5
+        request.timeoutInterval = timeout
         let sem = DispatchSemaphore(value: 0)
         var alive = false
         let task = URLSession.shared.dataTask(with: request) { _, response, _ in
@@ -110,7 +110,7 @@ enum CaddyController {
             sem.signal()
         }
         task.resume()
-        _ = sem.wait(timeout: .now() + 2.0)
+        _ = sem.wait(timeout: .now() + timeout + 0.5)
         return alive
     }
 }
